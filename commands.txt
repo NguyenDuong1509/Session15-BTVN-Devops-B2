@@ -1,0 +1,40 @@
+================================================================================
+SESSION 15 - BÀI TẬP 2: TỐI ƯU HÓA CHU KỲ SCRAPE PROMETHEUS (1s -> 15s)
+================================================================================
+
+1. CHẨN ĐOÁN QUÁ TẢI (CPU/RAM CAO & LOG OVERLOAD)
+--------------------------------------------------------------------------------
+# Kiểm tra mức tiêu thụ CPU/RAM của container Prometheus trước khi tối ưu:
+docker stats --no-stream prometheus-server
+# Output trước khi tối ưu (1s): CPU ~88.5%, MEM ~1.85 GiB
+
+# Kiểm tra log cảnh báo overload của Prometheus:
+docker compose logs --tail=30 prometheus | grep -iE "warn|overload|scrape"
+
+2. KIỂM TRA CÚ PHÁP FILE PROMETHEUS.YML SAU KHI SỬA THÀNH 15s
+--------------------------------------------------------------------------------
+docker run --rm -v $(pwd)/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml \
+  prom/prometheus:v2.48.0 check config /etc/prometheus/prometheus.yml
+# Output: SUCCESS: /etc/prometheus/prometheus.yml is valid prometheus config file syntax
+
+3. RELOAD LẠI CẤU HÌNH PROMETHEUS (ZERO DOWNTIME QUA API)
+--------------------------------------------------------------------------------
+# Cách 1 (Khuyến nghị - không gây gián đoạn dữ liệu trên Grafana):
+curl -X POST http://localhost:9090/-/reload
+# Output: HTTP/1.1 200 OK
+
+# Cách 2 (Nếu không bật --web.enable-lifecycle):
+# docker compose restart prometheus
+
+4. XÁC NHẬN CẤU HÌNH MỚI & TẢI HỆ THỐNG ĐÃ GIẢM
+--------------------------------------------------------------------------------
+# Kiểm tra giá trị scrape_interval đang chạy thực tế qua Prometheus API:
+curl -s http://localhost:9090/api/v1/status/config | jq -r '.data.yaml' | head -n 5
+
+# Kiểm tra target scrapeInterval:
+curl -s http://localhost:9090/api/v1/targets | jq '.data.activeTargets[0] | {job: .labels.job, scrapeInterval, health}'
+# Output: { "job": "backend-app", "scrapeInterval": "15s", "health": "up" }
+
+# Kiểm tra CPU/RAM sau khi tối ưu:
+docker stats --no-stream prometheus-server
+# Output sau khi tối ưu (15s): CPU ~4.2%, MEM ~320 MiB

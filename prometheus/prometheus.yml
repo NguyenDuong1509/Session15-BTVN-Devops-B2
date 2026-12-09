@@ -1,0 +1,10 @@
+global:
+  # ĐÃ TỐI ƯU: Tăng chu kỳ scrape và evaluation từ 1s lên 15s
+  # Giúp giảm 15 lần lượng HTTP request, CPU, RAM và áp lực ghi TSDB của Prometheus
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: 'backend-app'
+    static_configs:
+      - targets: ['backend:8080']
